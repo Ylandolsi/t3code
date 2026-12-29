@@ -69,3 +69,33 @@
   +| The flow has a `pr` step | `{SKILLBASE}/references/shipping.md` |
   ```
 - **Status:** open
+
+## 6. The agreed Review Lead model was missing from the host, and that was found only at review time (2026-12-29, found by the driver)
+
+- **What happened:** The start gate agreed Opus 5.6 as Review Lead. When P1 finished, the host catalog had no Opus 5.6, so the review could not launch, and the run stopped to ask the user. `run.md` had also listed the driver as Sonnet 5.5 while the thread ran Opus 5.5; the driver fixed that row on resume.
+- **What led to it:**
+  1. **The lookup comes at first launch.** `references/harnesses/t3-code.md`, Launch: "Before the first launch on a model, search its exact id". For a Review Lead that is after the build, hours later.
+  2. **The fact check covers only briefs and handoffs.** `SKILL.md` Start: "Every run that starts from a brief or a handoff: check its facts … (model ids …)". A run started from a task description skips it.
+- **Seen:** first time (related to entry 4: there the models were asked late; here they were never checked)
+- **Fix level:** visible. A Roles row without a confirmed exact id is checkable at the start gate. A script check in `check-run.py` would be stronger; it goes to the Backlog.
+- **Proposed fix (not applied):** `work-mode/SKILL.md`, Start (step 0), after step 5:
+  ```diff
+   5. Write `NN-request-<desc>.md` from `{SKILLBASE}/templates/plan/request.md`: task, desired result and exact source pointers. Add verdicts there when a step has no document of its own.
+  +6. Look up every model in **Roles and models**, the driver's own included, in the host catalog (one capabilities call each) and write its exact id and options in the row. A model not found is named at the start gate with a recommended replacement.
+  ```
+- **Status:** open
+
+## 7. Upstream's contribution rules were read only after the design gate (2026-12-29, user question)
+
+- **What happened:** R3 assumed "local branch, no PR". After the design gate the user said they plan to send it upstream. Only then did the driver read `CONTRIBUTING.md`, which auto-closes platform-support PRs unless a maintainer asks. Shipping was rewritten (R9). The request had said "even if the maintainers do not approve", so the conflict was visible from the start.
+- **What led to it:**
+  1. **Align does not ask where the work ships.** `SKILL.md` Align lists five points; the destination and its rules are not one of them.
+  2. **The Shipping field has no slot for it.** `templates/run/run.md`, Agreements, Shipping lists stack base, draft, merge method and more, but not the destination repository or whether it accepts this kind of change.
+- **Seen:** first time
+- **Fix level:** visible. A required field in Shipping fails visibly when empty. Nothing stronger works, because reading a contribution policy needs judgement.
+- **Proposed fix (not applied):** `work-mode/templates/run/run.md`, Agreements:
+  ```diff
+  -- **Shipping:** <stack base; draft, user approves | ready and merge on done; merge method; ready slots; title format; parent issue; polish; flag cleanup>
+  +- **Shipping:** <destination repository, and whether its contribution rules accept this kind of change (quote the line); stack base; draft, user approves | ready and merge on done; merge method; ready slots; title format; parent issue; polish; flag cleanup>
+  ```
+- **Status:** open
