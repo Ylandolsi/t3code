@@ -122,6 +122,9 @@
    [...]
            ├── phase.md                  both lanes · driver · expected, result, checked, review found
   +        ├── research.md               research for this phase only, same template as NN-research-*
+           [...]
+           └── raw/                      logs, patches, long briefs, other worker reports
+  +            └── research/<angle>.md   slices behind this phase's research.md
    [...]
   -- **A run keeps the layout it started with.**
   +- **A run keeps the layout it started with,** unless the user asks to move it while no lead or worker is running; the driver then moves the files, fixes every link and records an `R<n>`.
@@ -132,7 +135,8 @@
   +2. **Write** `research/NN-research-questions-<desc>.md` (for one phase: that phase's folder) from the template;
    [...]
   -4. Writes the merged `NN-research-<desc>.md` from the template itself (slice reports may sit in `research/`; the driver does not merge them):
-  +4. Writes the merged `research/NN-research-<desc>.md` (for one phase: `research.md` in that phase's folder) from the template itself (slice reports go in `research/slices/`; the driver does not merge them):
+  +4. Writes the merged `research/NN-research-<desc>.md` (for one phase: `research.md` in that phase's folder) from the template itself (slice reports go in `research/slices/`, or for one phase in that phase's `raw/research/`; the driver does not merge them):
   ```
+  Worker reports from implement and review already belong in the phase's `raw/` (`artifacts.md`); the driver names that path in each brief, so a lead does not invent one (entry 7).
   The same change applies to the "Done when" line of `investigate.md`, and to any step that reads "the workflow documents": it also reads `research/` and the phase's `research.md`.
 - **Status:** open
