@@ -1855,3 +1855,292 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("remote stop sc
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 });
+
+describe("windows host kind", () => {
+  const target = { alias: "devbox", hostname: "devbox", username: null, port: null } as const;
+  const windowsProbeArgs = ["echo %OS% $env:OS"];
+  const powershellPrefixArgs = [
+    "powershell.exe",
+    "-NoLogo",
+    "-NoProfile",
+    "-NonInteractive",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-EncodedCommand",
+  ];
+
+  type ScriptedOutcome =
+    | {
+        readonly type: "exited";
+        readonly exitCode: number;
+        readonly stdout?: string;
+        readonly stderr?: string;
+      }
+    | { readonly type: "spawnFailed" };
+
+  interface RecordedSshCall {
+    readonly remoteCommand: ReadonlyArray<string>;
+    readonly stdin: string;
+  }
+
+  const encodeText = (text: string) => Stream.make(new TextEncoder().encode(text));
+
+  const makeExitedProcess = (outcome: {
+    readonly exitCode: number;
+    readonly stdout?: string;
+    readonly stderr?: string;
+  }) => {
+    const stdout = encodeText(outcome.stdout ?? "");
+    return ChildProcessSpawner.makeHandle({
+      pid: ChildProcessSpawner.ProcessId(123),
+      stdout,
+      stderr: encodeText(outcome.stderr ?? ""),
+      all: stdout,
+      exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(outcome.exitCode)),
+      exitStatus: Effect.succeed({
+        _tag: "Exited",
+        code: ChildProcessSpawner.ExitCode(outcome.exitCode),
+      }),
+      isRunning: Effect.succeed(false),
+      kill: () => Effect.void,
+      stdin: Sink.drain,
+      getInputFd: () => Sink.drain,
+      getOutputFd: () => Stream.empty,
+      unref: Effect.succeed(Effect.void),
+    });
+  };
+
+  const readStdin = (
+    command: ChildProcess.Command,
+  ): Effect.Effect<string, PlatformError.PlatformError> => {
+    if (command._tag !== "StandardCommand") return Effect.succeed("");
+    const stdin = command.options.stdin;
+    if (typeof stdin === "object" && "stream" in stdin && Stream.isStream(stdin.stream)) {
+      return stdin.stream.pipe(Stream.decodeText(), Stream.mkString);
+    }
+    return Effect.succeed("");
+  };
+
+  const recordSshSpawner = (scriptedRemoteCommands: ReadonlyArray<ScriptedOutcome>) => {
+    const recorded: Array<RecordedSshCall> = [];
+    let nextRemoteCommand = 0;
+    const spawner = ChildProcessSpawner.make((command) =>
+      Effect.gen(function* () {
+        const args = commandArgs(command);
+        if (args.includes("-G")) {
+          return makeSuccessfulProcess("hostname devbox\n");
+        }
+        if (args.includes("-N")) {
+          return makeRunningProcess(() => undefined);
+        }
+        const separator = args.indexOf("--");
+        const remoteCommand = separator === -1 ? [] : args.slice(separator + 2);
+        if (remoteCommand.length === 0) {
+          // ssh.exe -V checks the client flavor without running a remote command.
+          return makeSuccessfulProcess("");
+        }
+        const stdin = yield* readStdin(command);
+        recorded.push({ remoteCommand, stdin });
+        const outcome = scriptedRemoteCommands[nextRemoteCommand++];
+        if (outcome === undefined) {
+          // Scope cleanup stops the tunnel's remote server after the assertions run.
+          return makeSuccessfulProcess('{"stopped":true}\n');
+        }
+        if (outcome.type === "spawnFailed") {
+          return yield* PlatformError.systemError({
+            _tag: "Unknown",
+            module: "ChildProcess",
+            method: "spawn",
+            cause: new Error("ssh could not be spawned"),
+          });
+        }
+        return makeExitedProcess(outcome);
+      }),
+    );
+    return { spawner, recorded };
+  };
+
+  const managerLayer = (spawner: ChildProcessSpawner.ChildProcessSpawner["Service"]) =>
+    Layer.mergeAll(
+      NodeServices.layer,
+      NodeCrypto.layer,
+      Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      Layer.succeed(HttpClient.HttpClient, testHttpClient),
+      Layer.succeed(NetService.NetService, testNetService),
+      SshAuth.SshPasswordPrompt.disabledLayer,
+      SshTunnel.SshEnvironmentManager.layer({ resolveCliRunner: Effect.succeed(ARCHIVE) }),
+    );
+
+  const posixLaunchArgs = (stateKey: string) => [
+    "sh",
+    "-c",
+    `'case "\${SHELL##*/}" in bash|zsh|ksh|fish|nu) exec "$SHELL" -l -c "exec sh -s -- ${stateKey}" ;; *) exec sh -l -s -- ${stateKey} ;; esac'`,
+  ];
+
+  const assertPowershellCommand = (remoteCommand: ReadonlyArray<string>) => {
+    assert.deepEqual(remoteCommand.slice(0, powershellPrefixArgs.length), powershellPrefixArgs);
+    assert.equal(remoteCommand.length, powershellPrefixArgs.length + 1);
+    assert.isAbove((remoteCommand[powershellPrefixArgs.length] ?? "").length, 0);
+  };
+
+  it.effect("runs one POSIX launch and no probe when the launch succeeds", () => {
+    const { spawner, recorded } = recordSshSpawner([
+      { type: "exited", exitCode: 0, stdout: '{"remotePort":3773}\n' },
+    ]);
+    return Effect.gen(function* () {
+      const stateKey = yield* remoteStateKey(target);
+      const manager = yield* SshTunnel.SshEnvironmentManager;
+      yield* manager.ensureEnvironment(target);
+
+      const remoteCommands = recorded;
+      // Probing before every launch fails this test with a second recorded command.
+      assert.equal(remoteCommands.length, 1);
+      assert.deepEqual(remoteCommands[0]!.remoteCommand, posixLaunchArgs(stateKey));
+      assert.equal(remoteCommands[0]!.stdin, SshTunnel.buildRemoteLaunchScript(ARCHIVE));
+      assert.isFalse(
+        recorded.some(
+          (call) =>
+            call.remoteCommand.some((arg) => arg.includes("%OS%")) || call.stdin.includes("%OS%"),
+        ),
+      );
+    }).pipe(Effect.provide(managerLayer(spawner)), Effect.scoped);
+  });
+
+  it.effect("fails with the exit-255 SSH error and does not probe when ssh itself fails", () => {
+    const launchStderr = "Connection closed by remote host\n";
+    const { spawner, recorded } = recordSshSpawner([
+      { type: "exited", exitCode: 255, stderr: launchStderr },
+    ]);
+    return Effect.gen(function* () {
+      const stateKey = yield* remoteStateKey(target);
+      const manager = yield* SshTunnel.SshEnvironmentManager;
+      const result = yield* Effect.result(manager.ensureEnvironment(target));
+
+      // Probing on ssh exit 255 fails this test with a second recorded command.
+      assert.isTrue(Result.isFailure(result));
+      if (Result.isFailure(result)) {
+        assert.instanceOf(result.failure, SshCommandError);
+        if (isSshCommandError(result.failure)) {
+          assert.equal(result.failure.exitCode, 255);
+          assert.equal(result.failure.stderr, launchStderr);
+        }
+      }
+      const remoteCommands = recorded;
+      assert.equal(remoteCommands.length, 1);
+      assert.deepEqual(remoteCommands[0]!.remoteCommand, posixLaunchArgs(stateKey));
+    }).pipe(Effect.provide(managerLayer(spawner)), Effect.scoped);
+  });
+
+  it.effect.each([
+    { probeShell: "cmd", probeStdout: "Windows_NT $env:OS\n" },
+    { probeShell: "PowerShell", probeStdout: "%OS%\nWindows_NT\n" },
+  ])(
+    "probes once, then launches and reuses PowerShell when the $probeShell probe answers Windows",
+    ({ probeStdout }) => {
+      const { spawner, recorded } = recordSshSpawner([
+        { type: "exited", exitCode: 1, stderr: "sh: 1: syntax error\n" },
+        { type: "exited", exitCode: 0, stdout: probeStdout },
+        { type: "exited", exitCode: 0, stdout: '{"remotePort":3773}\n' },
+        { type: "exited", exitCode: 0, stdout: '{"stopped":true}\n' },
+        { type: "exited", exitCode: 0, stdout: '{"remotePort":3773}\n' },
+      ]);
+      return Effect.gen(function* () {
+        const stateKey = yield* remoteStateKey(target);
+        const manager = yield* SshTunnel.SshEnvironmentManager;
+        yield* manager.ensureEnvironment(target);
+
+        const firstEnsureCommands = [...recorded];
+        // Skipping the probe or the Windows retry changes this recorded command order.
+        assert.equal(firstEnsureCommands.length, 3);
+        assert.deepEqual(firstEnsureCommands[0]!.remoteCommand, posixLaunchArgs(stateKey));
+        assert.deepEqual(firstEnsureCommands[1]!.remoteCommand, windowsProbeArgs);
+        assertPowershellCommand(firstEnsureCommands[2]!.remoteCommand);
+        assert.include(firstEnsureCommands[2]!.stdin, `$StateKey = '${stateKey}'`);
+
+        yield* manager.disconnectEnvironment(target);
+        yield* manager.ensureEnvironment(target);
+
+        // Forgetting the cached host kind would probe or run sh again on the reconnected target.
+        const reconnectCommands = recorded.slice(3);
+        assert.equal(reconnectCommands.length, 2);
+        assertPowershellCommand(reconnectCommands[0]!.remoteCommand);
+        assert.include(reconnectCommands[0]!.stdin, stateKey);
+        assertPowershellCommand(reconnectCommands[1]!.remoteCommand);
+        assert.include(reconnectCommands[1]!.stdin, `$StateKey = '${stateKey}'`);
+        for (const call of reconnectCommands) {
+          assert.notEqual(call.remoteCommand[0], "sh");
+          assert.notDeepEqual(call.remoteCommand, windowsProbeArgs);
+        }
+      }).pipe(Effect.provide(managerLayer(spawner)), Effect.scoped);
+    },
+  );
+
+  it.effect("fails with the original exit-1 error when the probe answers POSIX", () => {
+    const launchStderr = "sh: 1: syntax error\n";
+    const { spawner, recorded } = recordSshSpawner([
+      { type: "exited", exitCode: 1, stderr: launchStderr },
+      { type: "exited", exitCode: 0, stdout: "%OS% :OS\n" },
+    ]);
+    return Effect.gen(function* () {
+      const stateKey = yield* remoteStateKey(target);
+      const manager = yield* SshTunnel.SshEnvironmentManager;
+      const result = yield* Effect.result(manager.ensureEnvironment(target));
+
+      // Retrying through PowerShell or rethrowing the probe result instead of the launch error fails this test.
+      assert.isTrue(Result.isFailure(result));
+      if (Result.isFailure(result)) {
+        assert.instanceOf(result.failure, SshCommandError);
+        if (isSshCommandError(result.failure)) {
+          assert.equal(result.failure.exitCode, 1);
+          assert.equal(result.failure.stderr, launchStderr);
+        }
+      }
+      const remoteCommands = recorded;
+      assert.equal(remoteCommands.length, 2);
+      assert.deepEqual(remoteCommands[0]!.remoteCommand, posixLaunchArgs(stateKey));
+      assert.deepEqual(remoteCommands[1]!.remoteCommand, windowsProbeArgs);
+    }).pipe(Effect.provide(managerLayer(spawner)), Effect.scoped);
+  });
+
+  it.effect("fails without probing when the launch cannot be spawned", () => {
+    const { spawner, recorded } = recordSshSpawner([{ type: "spawnFailed" }]);
+    return Effect.gen(function* () {
+      const stateKey = yield* remoteStateKey(target);
+      const manager = yield* SshTunnel.SshEnvironmentManager;
+      const result = yield* Effect.result(manager.ensureEnvironment(target));
+
+      // Probing when ssh fails to spawn (exitCode null) fails this test with a second command.
+      assert.isTrue(Result.isFailure(result));
+      if (Result.isFailure(result)) {
+        assert.instanceOf(result.failure, SshCommandError);
+        if (isSshCommandError(result.failure)) {
+          assert.isNull(result.failure.exitCode);
+        }
+      }
+      const remoteCommands = recorded;
+      assert.equal(remoteCommands.length, 1);
+      assert.deepEqual(remoteCommands[0]!.remoteCommand, posixLaunchArgs(stateKey));
+    }).pipe(Effect.provide(managerLayer(spawner)), Effect.scoped);
+  });
+
+  it.effect("issues pairing through PowerShell after detecting a Windows host", () => {
+    const { spawner, recorded } = recordSshSpawner([
+      { type: "exited", exitCode: 1, stderr: "sh: 1: syntax error\n" },
+      { type: "exited", exitCode: 0, stdout: "Windows_NT $env:OS\n" },
+      { type: "exited", exitCode: 0, stdout: '{"remotePort":3773}\n' },
+      { type: "exited", exitCode: 0, stdout: '{"credential":"pair-token-1"}\n' },
+    ]);
+    return Effect.gen(function* () {
+      const manager = yield* SshTunnel.SshEnvironmentManager;
+      const environment = yield* manager.ensureEnvironment(target, { issuePairingToken: true });
+
+      // Pairing with POSIX args on a detected Windows host fails the recorded command assertions.
+      assert.equal(environment.pairingToken, "pair-token-1");
+      const remoteCommands = recorded;
+      assert.equal(remoteCommands.length, 4);
+      const pairingCommand = remoteCommands[3]!;
+      assertPowershellCommand(pairingCommand.remoteCommand);
+      assert.include(pairingCommand.stdin, "'pairing' 'create'");
+    }).pipe(Effect.provide(managerLayer(spawner)), Effect.scoped);
+  });
+});

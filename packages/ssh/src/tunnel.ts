@@ -61,6 +61,16 @@ import {
   SshPasswordPromptError,
   SshReadinessError,
 } from "./errors.ts";
+import {
+  WINDOWS_PROBE_COMMAND,
+  buildWindowsLaunchScript,
+  buildWindowsPairingScript,
+  buildWindowsStopScript,
+  parseHostKindProbe,
+  powerShellStdinArgs,
+  type RemoteHostKind,
+  type WindowsRunnerOptions,
+} from "./windowsRemote.ts";
 
 const DEFAULT_REMOTE_PORT = 3773;
 const REMOTE_PORT_SCAN_WINDOW = 200;
@@ -1508,12 +1518,57 @@ const remoteLoginShellArgs = (args = "") => [
   ),
 ];
 
+function windowsRunnerOptions(input?: RemoteT3RunnerOptions): WindowsRunnerOptions {
+  const archiveVersion = input?.archiveVersion?.trim() || "";
+  if (archiveVersion !== "" && !EXACT_ARCHIVE_VERSION.test(archiveVersion)) {
+    throw new SshInvalidArchiveVersionError({ archiveVersion });
+  }
+  const releaseBaseUrl = cliReleaseDownloadBaseUrl("", input?.releaseBaseUrl ?? undefined).replace(
+    /\/v$/u,
+    "",
+  );
+  return {
+    archiveVersion,
+    releaseBaseUrl,
+    releaseBaseUrlShown: redactConfiguredUrl(releaseBaseUrl),
+  };
+}
+
+const WINDOWS_INSTALL_LIMITS = {
+  checksumsSeconds: REMOTE_ARCHIVE_CHECKSUMS_SECONDS,
+  downloadSeconds: REMOTE_ARCHIVE_DOWNLOAD_SECONDS,
+  lockWaitSeconds: REMOTE_ARCHIVE_LOCK_WAIT_SECONDS,
+};
+const WINDOWS_STOP_LOCK_WAIT_SECONDS = 30;
+const REMOTE_HOST_PROBE_TIMEOUT_MS = 15_000;
+
+function buildWindowsLaunch(
+  stateKey: string,
+  launcherId: string | null,
+  runner?: RemoteT3RunnerOptions,
+) {
+  return buildWindowsLaunchScript({
+    stateKey,
+    launcherId,
+    runner: windowsRunnerOptions(runner),
+    install: WINDOWS_INSTALL_LIMITS,
+    defaultRemotePort: DEFAULT_REMOTE_PORT,
+    remotePortScanWindow: REMOTE_PORT_SCAN_WINDOW,
+    readyTimeoutMs: REMOTE_READY_TIMEOUT_MS,
+    reuseReadyTimeoutMs: REMOTE_REUSE_READY_TIMEOUT_MS,
+    readyProbeTimeoutMs: SSH_READY_PROBE_TIMEOUT_MS,
+    launchLockWaitSeconds: REMOTE_LAUNCH_LOCK_WAIT_SECONDS,
+    runtimeRecordWaitSeconds: REMOTE_RUNTIME_RECORD_WAIT_SECONDS,
+  });
+}
+
 export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemoteServer")(
   function* (
     target: DesktopSshEnvironmentTarget,
     input?: SshAuth.SshAuthOptions,
     runner?: RemoteT3RunnerOptions,
     launcherId?: string | null,
+    hostKind: RemoteHostKind = "posix",
   ): Effect.fn.Return<
     {
       readonly remotePort: number;
@@ -1529,15 +1584,21 @@ export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemo
     yield* Effect.logInfo("ssh.remoteServer.launch.start", {
       ...sshTargetLogFields(target),
       ...sshRunnerLogFields(runner),
+      hostKind,
       stateKey,
     });
     const result = yield* runSshCommand(target, {
-      remoteCommandArgs: remoteLoginShellArgs(launchArgs),
-      stdin: buildRemoteLaunchScript(runner),
+      remoteCommandArgs:
+        hostKind === "windows" ? powerShellStdinArgs() : remoteLoginShellArgs(launchArgs),
+      stdin:
+        hostKind === "windows"
+          ? buildWindowsLaunch(stateKey, validId, runner)
+          : buildRemoteLaunchScript(runner),
       // The fixed archive budget must cover migration grace for the lock holder and our launch.
-      timeoutMs: isNodeScriptRunner(runner)
-        ? REMOTE_LAUNCH_TIMEOUT_MS
-        : REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS + 2 * REMOTE_MIGRATION_GRACE_MS,
+      timeoutMs:
+        hostKind === "posix" && isNodeScriptRunner(runner)
+          ? REMOTE_LAUNCH_TIMEOUT_MS
+          : REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS + 2 * REMOTE_MIGRATION_GRACE_MS,
       ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
       ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
       ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
@@ -1582,6 +1643,7 @@ export const issueRemotePairingToken = Effect.fn("ssh/tunnel.issueRemotePairingT
   target: DesktopSshEnvironmentTarget,
   input?: SshAuth.SshAuthOptions,
   runner?: RemoteT3RunnerOptions,
+  hostKind: RemoteHostKind = "posix",
 ): Effect.fn.Return<
   {
     readonly credential: string;
@@ -1595,9 +1657,17 @@ export const issueRemotePairingToken = Effect.fn("ssh/tunnel.issueRemotePairingT
     stateKey,
   });
   const result = yield* runSshCommand(target, {
-    remoteCommandArgs: remoteLoginShellArgs(),
-    stdin: buildRemotePairingScript(stateKey, runner),
-    ...(isNodeScriptRunner(runner) ? {} : { timeoutMs: REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS }),
+    remoteCommandArgs: hostKind === "windows" ? powerShellStdinArgs() : remoteLoginShellArgs(),
+    stdin:
+      hostKind === "windows"
+        ? buildWindowsPairingScript({
+            runner: windowsRunnerOptions(runner),
+            install: WINDOWS_INSTALL_LIMITS,
+          })
+        : buildRemotePairingScript(stateKey, runner),
+    ...(hostKind === "posix" && isNodeScriptRunner(runner)
+      ? {}
+      : { timeoutMs: REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS }),
     ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
     ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
     ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
@@ -1637,6 +1707,7 @@ const stopRemoteServer = Effect.fn("ssh/tunnel.stopRemoteServer")(function* (
   target: DesktopSshEnvironmentTarget,
   input?: SshAuth.SshAuthOptions,
   launcherId?: string | null,
+  hostKind: RemoteHostKind = "posix",
 ): Effect.fn.Return<
   void,
   SshCommandError | SshInvalidTargetError,
@@ -1648,8 +1719,15 @@ const stopRemoteServer = Effect.fn("ssh/tunnel.stopRemoteServer")(function* (
     stateKey,
   });
   yield* runSshCommand(target, {
-    remoteCommandArgs: ["sh", "-s"],
-    stdin: buildRemoteStopScript(stateKey, validLauncherId(launcherId)),
+    remoteCommandArgs: hostKind === "windows" ? powerShellStdinArgs() : ["sh", "-s"],
+    stdin:
+      hostKind === "windows"
+        ? buildWindowsStopScript({
+            stateKey,
+            launcherId: validLauncherId(launcherId),
+            lockWaitSeconds: WINDOWS_STOP_LOCK_WAIT_SECONDS,
+          })
+        : buildRemoteStopScript(stateKey, validLauncherId(launcherId)),
     ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
     ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
     ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
@@ -2086,6 +2164,8 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
   const managerScope = yield* Scope.Scope;
   const tunnels = new Map<string, SshTunnelEntry>();
   const preferredPorts = new Map<string, number>();
+  // Hosts that answered the Windows probe after a POSIX launch failed. Everything else is POSIX.
+  const hostKinds = new Map<string, "windows">();
   const tunnelClaims = new Map<string, SshTunnelEntry>();
   const pendingClaims = new Map<SshTunnelEntry, { claims: Set<string>; retained: boolean }>();
   const targetLocks = yield* KeyedLock.make<string>();
@@ -2098,6 +2178,57 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
     effect: Effect.Effect<A, E, R>,
   ): Effect.fn.Return<A, E, R> {
     return yield* targetLocks.withLock(key, effect);
+  });
+
+  const probeHostKind = (
+    target: DesktopSshEnvironmentTarget,
+    authOptions: SshAuth.SshAuthOptions,
+  ) =>
+    runSshCommand(target, {
+      remoteCommandArgs: WINDOWS_PROBE_COMMAND,
+      timeoutMs: REMOTE_HOST_PROBE_TIMEOUT_MS,
+      ...(authOptions.authSecret === undefined ? {} : { authSecret: authOptions.authSecret }),
+      ...(authOptions.batchMode === undefined ? {} : { batchMode: authOptions.batchMode }),
+      ...(authOptions.interactiveAuth === undefined
+        ? {}
+        : { interactiveAuth: authOptions.interactiveAuth }),
+    }).pipe(
+      Effect.map(({ stdout }) => parseHostKindProbe(stdout)),
+      Effect.orElseSucceed((): RemoteHostKind => "posix"),
+    );
+
+  // POSIX runs first so Linux and macOS hosts never see a probe. Only a launch that ran on the
+  // host and failed (not an ssh failure, exit 255) asks whether the host is Windows.
+  const launchForHost = Effect.fn("ssh/tunnel.launchForHost")(function* (
+    key: string,
+    target: DesktopSshEnvironmentTarget,
+    authOptions: SshAuth.SshAuthOptions,
+    runner: RemoteT3RunnerOptions | undefined,
+    launcherId: string | null,
+  ) {
+    if (hostKinds.get(key) === "windows") {
+      return yield* launchOrReuseRemoteServer(target, authOptions, runner, launcherId, "windows");
+    }
+    return yield* launchOrReuseRemoteServer(target, authOptions, runner, launcherId).pipe(
+      Effect.catchTags({
+        SshCommandError: (error) =>
+          error.exitCode === null || error.exitCode === 255
+            ? Effect.fail(error)
+            : probeHostKind(target, authOptions).pipe(
+                Effect.flatMap((kind) => {
+                  if (kind !== "windows") return Effect.fail(error);
+                  hostKinds.set(key, "windows");
+                  return launchOrReuseRemoteServer(
+                    target,
+                    authOptions,
+                    runner,
+                    launcherId,
+                    "windows",
+                  );
+                }),
+              ),
+      }),
+    );
   });
 
   const closeTunnelEntry = Effect.fn("ssh/tunnel.closeTunnelEntry")(function* (
@@ -2293,7 +2424,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
       key: input.key,
       target: input.resolvedTarget,
       operation: (authOptions) =>
-        launchOrReuseRemoteServer(input.resolvedTarget, authOptions, input.runner, launcherId),
+        launchForHost(input.key, input.resolvedTarget, authOptions, input.runner, launcherId),
     });
     const remotePort = remoteLaunch.remotePort;
     yield* Effect.logDebug("ssh.environment.remotePort.ready", {
@@ -2391,6 +2522,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
                 interactiveAuth: true,
               },
           launcherId,
+          hostKinds.get(tunnelEntry.key),
         ).pipe(
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawnerService),
           Effect.provideService(Digest.Digest, digestService),
@@ -2566,7 +2698,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
               key,
               target: entry.target,
               operation: (authOptions) =>
-                issueRemotePairingToken(entry.target, authOptions, runner),
+                issueRemotePairingToken(entry.target, authOptions, runner, hostKinds.get(key)),
             }).pipe(
               Effect.onExit((exit) =>
                 Exit.isFailure(exit) && claim !== undefined
@@ -2631,7 +2763,8 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
         yield* runWithSshAuth({
           key,
           target: resolvedTarget,
-          operation: (authOptions) => stopRemoteServer(resolvedTarget, authOptions, launcherId),
+          operation: (authOptions) =>
+            stopRemoteServer(resolvedTarget, authOptions, launcherId, hostKinds.get(key)),
         });
         yield* Effect.logInfo("ssh.environment.disconnect.succeeded", {
           ...sshTargetLogFields(resolvedTarget),
