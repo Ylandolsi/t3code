@@ -84,18 +84,3 @@
   +6. Look up every model in **Roles and models**, the driver's own included, in the host catalog (one capabilities call each) and write its exact id and options in the row. A model not found is named at the start gate with a recommended replacement.
   ```
 - **Status:** open
-
-## 7. Upstream's contribution rules were read only after the design gate (2026-12-29, user question)
-
-- **What happened:** R3 assumed "local branch, no PR". After the design gate the user said they plan to send it upstream. Only then did the driver read `CONTRIBUTING.md`, which auto-closes platform-support PRs unless a maintainer asks. Shipping was rewritten (R9). The request had said "even if the maintainers do not approve", so the conflict was visible from the start.
-- **What led to it:**
-  1. **Align does not ask where the work ships.** `SKILL.md` Align lists five points; the destination and its rules are not one of them.
-  2. **The Shipping field has no slot for it.** `templates/run/run.md`, Agreements, Shipping lists stack base, draft, merge method and more, but not the destination repository or whether it accepts this kind of change.
-- **Seen:** first time
-- **Fix level:** visible. A required field in Shipping fails visibly when empty. Nothing stronger works, because reading a contribution policy needs judgement.
-- **Proposed fix (not applied):** `work-mode/templates/run/run.md`, Agreements:
-  ```diff
-  -- **Shipping:** <stack base; draft, user approves | ready and merge on done; merge method; ready slots; title format; parent issue; polish; flag cleanup>
-  +- **Shipping:** <destination repository, and whether its contribution rules accept this kind of change (quote the line); stack base; draft, user approves | ready and merge on done; merge method; ready slots; title format; parent issue; polish; flag cleanup>
-  ```
-- **Status:** open
