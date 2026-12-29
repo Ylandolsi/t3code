@@ -84,3 +84,55 @@
   +6. Look up every model in **Roles and models**, the driver's own included, in the host catalog (one capabilities call each) and write its exact id and options in the row. A model not found is named at the start gate with a recommended replacement.
   ```
 - **Status:** open
+
+## 7. The phase folder and its files did not follow the documented layout (2026-12-29, user question)
+
+- **What happened:** The user asked about the folder layout and whether `try.md` is documented. `references/artifacts.md` puts phase output in `phases/p<n>-<name>/`, with the implementer's report as `build.md` and worker reports in `raw/`. The driver created `phase-1/`, told the lead to write `implement.md`, and wrote `try.md`, which no skill file names. The lead added `worker-*.md` next to them.
+- **What led to it:**
+  1. **The driver did not read the layout before creating the folder.** `artifacts.md` was read only for its Readable shape section.
+  2. **No home for a user try.** The skill puts the try under "You do" in `run.md` (900-word limit) and the outline's Manual Verification. When the steps did not fit, the driver made up a file.
+- **Seen:** first time
+- **Fix level:** visible. The driver could check the folder against the tree, but `check-run.py` would be the stronger fix; it goes to the Backlog.
+- **Proposed fix (not applied):** `work-mode/references/artifacts.md`, the phase folder tree:
+  ```diff
+           ├── phase.md                  both lanes · driver · expected, result, checked, review found
+  +        ├── try.md                    driver · the user's try for this phase: setup, steps, expected, what to report
+           ├── plan-review.md            full lane, when the plan is reviewed
+  ```
+- **Status:** open
+
+## 8. Research files crowd the task folder's root, and the layout cannot change mid-run (2026-12-29, user question)
+
+- **What happened:** The user said the root folder is overwhelming. They proposed one `research/` folder for the questions, the merged report and the slices, and research scoped to one phase kept in that phase's folder. The driver agreed. It noted that `artifacts.md` forbids moving this run's files ("A run keeps the layout it started with"), even while the run is paused at a clean point.
+- **What led to it:**
+  1. **Research sits beside the documents the user approves.** `references/artifacts.md`, the task tree, puts `NN-research-questions-*` and `NN-research-*` in the root, next to the request, design and outline. Only the slices may go in `research/` (`steps/investigate.md` section 2, step 4).
+  2. **No place for phase-only research.** The tree has no research file inside `phases/p<n>-<name>/`.
+  3. **The layout rule has no exception.** `artifacts.md`: "A run keeps the layout it started with."
+- **Seen:** first time
+- **Fix level:** remove: take the research files out of the root, so the root holds only what the user reads and approves. A layout rule is still needed for where the files go instead.
+- **Proposed fix (not applied):**
+  `work-mode/references/artifacts.md`, the task tree and its rules:
+  ```diff
+  -├── NN-research-questions-<desc>.md   investigate · driver
+  -├── NN-research-<desc>.md             investigate · blind worker
+  +├── research/                         research for the whole task
+  +│   ├── NN-research-questions-<desc>.md   questions · lead who knows the goal
+  +│   ├── NN-research-<desc>.md             investigate · blind lead
+  +│   └── slices/<angle>.md                 investigate · one per worker
+   [...]
+           ├── phase.md                  both lanes · driver · expected, result, checked, review found
+  +        ├── research.md               research for this phase only, same template as NN-research-*
+   [...]
+  -- **A run keeps the layout it started with.**
+  +- **A run keeps the layout it started with,** unless the user asks to move it while no lead or worker is running; the driver then moves the files, fixes every link and records an `R<n>`.
+  ```
+  `work-mode/steps/investigate.md`, section 1 step 2 and section 2 step 4:
+  ```diff
+  -2. **Write** `NN-research-questions-<desc>.md` from the template;
+  +2. **Write** `research/NN-research-questions-<desc>.md` (for one phase: that phase's folder) from the template;
+   [...]
+  -4. Writes the merged `NN-research-<desc>.md` from the template itself (slice reports may sit in `research/`; the driver does not merge them):
+  +4. Writes the merged `research/NN-research-<desc>.md` (for one phase: `research.md` in that phase's folder) from the template itself (slice reports go in `research/slices/`; the driver does not merge them):
+  ```
+  The same change applies to the "Done when" line of `investigate.md`, and to any step that reads "the workflow documents": it also reads `research/` and the phase's `research.md`.
+- **Status:** open
