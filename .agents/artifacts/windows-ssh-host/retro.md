@@ -159,3 +159,34 @@
   Worker reports from implement and review already belong in the phase's `raw/` (`artifacts.md`); the driver names that path in each brief, so a lead does not invent one (entry 7).
   The same change applies to the "Done when" line of `investigate.md`, and to any step that reads "the workflow documents": it also reads `research/` and the phase's `research.md`.
 - **Status:** open
+
+## 9. The skill does not say who writes slice reports or what they are called (2026-12-29, user question)
+
+- **What happened:** The user asked whether `investigate.md` says subagents save reports to a specific doc. It does not: step 2.4 only says slice reports "may sit in `research/`". For R, the driver's task message named `research/` and the lead had each worker write `research/slice-<A..E>.md` itself. That name was the lead's own choice. A different lead could have chosen differently or kept the answers in chat.
+- **What led to it:**
+  1. **"May" with no owner or name.** `steps/investigate.md` section 2, step 4 permits the folder but says nothing about who writes the files or how they are named.
+  2. **Step 2.2 sets no output location for workers.** It lists what to ask for (`file:line`, read vs. run, links) but not where the answer goes.
+- **Seen:** first time. Related to entry 8: that entry moves the slices to `research/slices/` but does not say who writes them or how they are named. This entry fills that in and uses entry 8's path. If entry 8 is rejected, use `research/` instead.
+- **Fix level:** rule. A script cannot choose who writes a file. The rule still needs judgement about what to keep.
+- **Proposed fix (not applied):** `work-mode/steps/investigate.md`, section 2, steps 2 and 4 (on top of entry 8's path edit):
+  ```diff
+  -... at most seven questions each. Ask for `file:line` references, tests per component (read vs. run) and external links.
+  +... at most seven questions each. Ask for `file:line` references, tests per component (read vs. run) and external links. Each worker writes its answers to `research/slices/<angle>.md` (the only file it may create) and returns a short summary.
+   [...]
+  -(slice reports go in `research/slices/`, ...; the driver does not merge them)
+  +(slice reports stay in `research/slices/` as evidence; the lead cites each slice by name in the report; the driver does not merge them)
+  ```
+- **Status:** open
+
+## 10. Slice reports had no size budget, so merging meant reading all of them (2026-12-29, found by the research lead)
+
+- **What happened:** Five slices came to about 107 KB. The lead read every one in full and rewrote them by hand into the merged report. That was slow, and the report could drift from the slices.
+- **What led to it:**
+  1. **No budget in step 2.2.** Nothing tells the lead to ask for short answers. (A guess; only one run so far.)
+- **Seen:** first time
+- **Fix level:** rule. It goes in with entry 9 and must prove itself before anything stronger is built.
+- **Proposed fix (not applied):** `work-mode/steps/investigate.md`, section 2, step 2, one more sentence:
+  ```diff
+  +Ask each worker to keep its slice to what the merged report needs: answers with citations, without restating source.
+  ```
+- **Status:** open
