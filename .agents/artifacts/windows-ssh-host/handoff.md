@@ -20,7 +20,7 @@
 
 ## What the user does first
 
-- **The devbox try:** follow [How to try](phase-1/phase.md#how-to-try) and report what happened at each step. The next driver records the result in `phase-1/phase.md`, Result column, live rows.
+- **The devbox try:** follow [How to try](phases/p1-connect-stop/phase.md#how-to-try) and report what happened at each step. The next driver records the result in `phases/p1-connect-stop/phase.md`, Result column, live rows.
 - **If the try fails:** classify it first.
   - **O2:** CIM is blocked (`Win32_Process.Create returned N`).
   - **O1:** a version or runtime download failure. The dev build may not report 0.1.18.
@@ -36,9 +36,9 @@
    - request line: `Read <SKILLBASE>/steps/review.md and follow it. Follow Shared rules and section "review" only. Scope: 85a41121fd..67a5ecce75.`, plus `Sub-agents are allowed.`;
    - the Haiku swarm explores first (lead-rules Helpers).
 
-   The report goes to `phase-1/review-1.md`.
+   The report goes to `phases/p1-connect-stop/review-1.md`.
 
-3. Loop per `orchestration.md`. P0/P1 findings go to a fresh P1 Implementer Lead, since the old one cannot be resumed after a restart. It starts from the commits and `phase-1/`. Runtime fixes get a narrow round 2. P2 findings go to one DeepSeek batch.
+3. Loop per `orchestration.md`. P0/P1 findings go to a fresh P1 Implementer Lead, since the old one cannot be resumed after a restart. It starts from the commits and `phases/p1-connect-stop/`. Runtime fixes get a narrow round 2. P2 findings go to one DeepSeek batch.
 4. Run the Checker (`closing-check.md`), then fill in `phase.md` Checked, then start P2. It's outlined in one line under the outline's "After the Try", plus the gap "stop after an app restart without a launch first".
 
 ## Carry-overs

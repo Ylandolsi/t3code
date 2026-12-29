@@ -13,7 +13,7 @@ status: complete
 
 ## Research Question
 
-Questions A1-A6, B1-B6, C1-C7, D1-D5, E1-E6 from `02-research-questions-windows-ssh-host.md`. Each finding below names its question IDs. Slice reports with fuller detail: `research/slice-A.md` (A), `slice-B.md` (B), `slice-C.md` (C), `slice-D.md` (D), `slice-E.md` (E).
+Questions A1-A6, B1-B6, C1-C7, D1-D5, E1-E6 from `02-research-questions-windows-ssh-host.md`. Each finding below names its question IDs. Slice reports with fuller detail: `slices/slice-A.md` (A), `slices/slice-B.md` (B), `slices/slice-C.md` (C), `slices/slice-D.md` (D), `slices/slice-E.md` (E).
 
 ## Research Methodology
 
@@ -192,7 +192,7 @@ Defined in `errors.ts:3-62`. `SshInvalidArchiveVersionError` and `SshMissingRunn
 - `docs/user/remote-access.md:73-75`: "T3 Code downloads its runtime to `~/.t3/runtime` on the Linux or Apple Silicon macOS host". The doc has no Windows mention. Line 77 requires provider CLIs on a non-interactive login shell's `PATH`. It also covers 2FA via ControlMaster and session revocation.
 - `docs/user/devices.md:36-42`: a separate device-host feature, "another macOS or Linux machine". It needs SSH, Node.js 22.12+, npm and SDK tools.
 - `docs/internals/05_remote.md`: line 4 names SSH as a client-to-server path. Line 74 says cleanup stops a server only if the launcher started it. It has no host-OS requirements.
-- Web `en.json` has about 30 SSH keys, including `5bbacca51fb6de81` "Could not prepare the SSH environment: {message}", `a35015b99f6767d7` "SSH environments are only available in the desktop app.", `9cbd84a5ede57a8d`/`f3e39020b6a86231` for validation, and `5cb52026e1ff75f1` "SSH host or alias" (full list in `slice-D.md` §4). No key covers a host-OS requirement. Mobile `en.json` has `4a7775ae5fe46d1b` for the unsupported stub plus two shared strings. `apps/mobile-nitro/src/i18n/messages.ts` was not checked.
+- Web `en.json` has about 30 SSH keys, including `5bbacca51fb6de81` "Could not prepare the SSH environment: {message}", `a35015b99f6767d7` "SSH environments are only available in the desktop app.", `9cbd84a5ede57a8d`/`f3e39020b6a86231` for validation, and `5cb52026e1ff75f1` "SSH host or alias" (full list in `slices/slice-D.md` §4). No key covers a host-OS requirement. Mobile `en.json` has `4a7775ae5fe46d1b` for the unsupported stub plus two shared strings. `apps/mobile-nitro/src/i18n/messages.ts` was not checked.
 - `18_client-parity.md:13-19` lists the only reasons to skip a client: Electron windows, pop-outs, install and update flows, and hover for desktop. Haptics, widgets and similar for mobile. A client that lacks the feature. It does not mention SSH. The ensure flow is: web renderer, `bridge.ensureSshEnvironment` (`platform.ts:245,368`), channel `desktop:ensure-ssh-environment` (`ipc/channels.ts:76`), `sshEnvironment.ts:134-165`, `DesktopSshEnvironment.ts:201-207`, then `SshEnvironmentManager`. It then runs descriptor fetch, bearer bootstrap and session-state fetch over a loopback base URL (`sshEnvironment.ts:187-230`).
 
 ### 12. Discussion #63380 and issue #44018 describe the Windows-host failure and a quick close (E1, E2)

@@ -27,7 +27,7 @@ repos:
 
 **Now**
 
-- The [first devbox try](phase-1/phase.md#how-to-try), about 10 minutes; report each step's result.
+- The [first devbox try](phases/p1-connect-stop/phase.md#how-to-try), about 10 minutes; report each step's result.
 
 **Later**
 
@@ -37,7 +37,7 @@ repos:
 ## You may change
 
 - Reuse #44019 code (R2), `cmd.exe` in scope (R4), the Haiku-first rule covering every review round (R12).
-- P1 lead's four derived choices, listed in [implement.md](phase-1/implement.md).
+- P1 lead's four derived choices, listed in [implement.md](phases/p1-connect-stop/build.md).
 
 ## Flow
 
@@ -49,14 +49,14 @@ repos:
 Per full phase: implement ─► review (new reviewer) ─► fix ─► verify ─► commit.
 Per light phase: implement ─► one review ─► live look ─► commit.
 
-| Phase                         | What it gives                                                                                                                                                                                | Lane  | Lead                             | State                                                                                                                        |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Q Questions                   | neutral questions about current `packages/ssh` code, PR 44019 and its review comments (Explore Lead, knows the goal); a Haiku swarm first maps where the code, docs, tests and PR files live | –     | Sonnet 5.5 low + Haiku 5.5 swarm | done ([questions](02-research-questions-windows-ssh-host.md))                                                                |
-| R Investigate                 | answers with `file:line` evidence; blind lead sees only the questions                                                                                                                        | –     | Sonnet 5.5 low + 5 Haiku 5.5     | done ([research](03-research-ssh-remote-host.md); check `critical` passed: `tunnel.ts:772-803`, `1348-1378`, `1275`)         |
-| P0 Design and outline         | design D1–D11 and a 3-phase outline                                                                                                                                                          | –     | Driver                           | done, approved R10 ([design](04-design-discussion-windows-ssh-host.md), [outline](05-structure-outline-windows-ssh-host.md)) |
-| P1 Connect, thread, safe stop | Windows host connects, installs the runtime, runs a thread, disconnect stops only our server; **first try (demo)**                                                                           | full  | Sonnet 5.5                       | built `67a5ecce75`; waiting for the try, then review r1 ([phase](phase-1/phase.md), [implement](phase-1/implement.md))       |
-| P2 Reconnect, upgrade, 2FA    | replace on runner change, log tail on failure, mux hold for 2FA hosts, stop after an app restart without a launch first (host kind unknown); **second try**                                  | full  | Sonnet 5.5                       | todo                                                                                                                         |
-| P3 Errors and docs            | Git Bash/MSYS/Cygwin hosts get a clear error; `remote-access.md` names Windows                                                                                                               | light | Sonnet 5.5                       | todo                                                                                                                         |
+| Phase                         | What it gives                                                                                                                                                                                | Lane  | Lead                             | State                                                                                                                                            |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Q Questions                   | neutral questions about current `packages/ssh` code, PR 44019 and its review comments (Explore Lead, knows the goal); a Haiku swarm first maps where the code, docs, tests and PR files live | –     | Sonnet 5.5 low + Haiku 5.5 swarm | done ([questions](research/02-research-questions-windows-ssh-host.md))                                                                           |
+| R Investigate                 | answers with `file:line` evidence; blind lead sees only the questions                                                                                                                        | –     | Sonnet 5.5 low + 5 Haiku 5.5     | done ([research](research/03-research-ssh-remote-host.md); check `critical` passed: `tunnel.ts:772-803`, `1348-1378`, `1275`)                    |
+| P0 Design and outline         | design D1–D11 and a 3-phase outline                                                                                                                                                          | –     | Driver                           | done, approved R10 ([design](04-design-discussion-windows-ssh-host.md), [outline](05-structure-outline-windows-ssh-host.md))                     |
+| P1 Connect, thread, safe stop | Windows host connects, installs the runtime, runs a thread, disconnect stops only our server; **first try (demo)**                                                                           | full  | Sonnet 5.5                       | built `67a5ecce75`; waiting for the try, then review r1 ([phase](phases/p1-connect-stop/phase.md), [implement](phases/p1-connect-stop/build.md)) |
+| P2 Reconnect, upgrade, 2FA    | replace on runner change, log tail on failure, mux hold for 2FA hosts, stop after an app restart without a launch first (host kind unknown); **second try**                                  | full  | Sonnet 5.5                       | todo                                                                                                                                             |
+| P3 Errors and docs            | Git Bash/MSYS/Cygwin hosts get a clear error; `remote-access.md` names Windows                                                                                                               | light | Sonnet 5.5                       | todo                                                                                                                                             |
 
 ## Agreements
 

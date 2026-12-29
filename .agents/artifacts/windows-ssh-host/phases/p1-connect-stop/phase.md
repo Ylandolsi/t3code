@@ -3,7 +3,7 @@
 Tackles: U1, U2, U3 in part
 You can try: the devbox try, about 10 minutes: see [How to try](#how-to-try). It proves the three live rows.
 
-Lane: **full**. Design: [D1–D11](../04-design-discussion-windows-ssh-host.md). Before the demo: the main path, plus what is unsafe or hard to undo.
+Lane: **full**. Design: [D1–D11](../../04-design-discussion-windows-ssh-host.md). Before the demo: the main path, plus what is unsafe or hard to undo.
 
 ## How to try
 

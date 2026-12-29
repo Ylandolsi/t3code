@@ -99,3 +99,10 @@
 - **Over:** a separate `try.md`, which no skill file names.
 - **Why:** `verify.md` `[you]` checks and the phase's live rows already cover the try; only the steps needed a durable place. Written after the build, since the exact command was known only then; Expected rows are unchanged.
 - **Touches:** phase-1/phase.md (updated), run.md and handoff.md links (updated), retro entry 7 (fix rewritten).
+
+### R15 · This run moved to the new task layout (paused, user, 2026-12-29)
+
+- **Chose:** the user said "go if that cheap task to do, dont read the content for those all fiels". Research moved to `research/` (slices in `research/slices/`); phase 1 moved to `phases/p1-connect-stop/`, with `implement.md` renamed `build.md` and worker reports in `raw/`. Moved with `git mv`; links rewritten by script, without reading the files.
+- **Over:** keeping the layout the run started with.
+- **Why:** retro entries 7 and 8, now in `artifacts.md`, allow a move while nothing runs.
+- **Touches:** run.md, handoff.md, research/03 and phase.md links (updated). Left as written: `decisions.md` and `retro.md` (history), `raw/` worker reports, and one link in `research/slices/slice-D.md` that was already broken.
