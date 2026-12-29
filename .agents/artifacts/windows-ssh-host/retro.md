@@ -87,18 +87,32 @@
 
 ## 7. The phase folder and its files did not follow the documented layout (2026-12-29, user question)
 
-- **What happened:** The user asked about the folder layout and whether `try.md` is documented. `references/artifacts.md` puts phase output in `phases/p<n>-<name>/`, with the implementer's report as `build.md` and worker reports in `raw/`. The driver created `phase-1/`, told the lead to write `implement.md`, and wrote `try.md`, which no skill file names. The lead added `worker-*.md` next to them.
+- **What happened:** The user asked about the folder layout and whether `try.md` is documented. `references/artifacts.md` puts phase output in `phases/p<n>-<name>/`, with the implementer's report as `build.md` and worker reports in `raw/`. The driver created `phase-1/`, told the lead to write `implement.md`, and wrote `try.md`, which no skill file names. On review, `verify.md` (`[you]` checks) and the `phase.md` live rows already covered the try; only a durable place for its steps was missing. The lead added `worker-*.md` next to them.
 - **What led to it:**
   1. **The driver did not read the layout before creating the folder.** `artifacts.md` was read only for its Readable shape section.
   2. **No home for a user try.** The skill puts the try under "You do" in `run.md` (900-word limit) and the outline's Manual Verification. When the steps did not fit, the driver made up a file.
 - **Seen:** first time
-- **Fix level:** visible. The driver could check the folder against the tree, but `check-run.py` would be the stronger fix; it goes to the Backlog.
-- **Proposed fix (not applied):** `work-mode/references/artifacts.md`, the phase folder tree:
+- **Fix level:** remove for `try.md` (no separate file). Visible for the folder names: `check-run.py` could check them against the tree; that goes to the Backlog.
+- **Proposed fix (not applied):** no new file; the try lives in `phase.md`, where its live rows and results already are.
+  `work-mode/templates/phase.md`:
   ```diff
-           ├── phase.md                  both lanes · driver · expected, result, checked, review found
-  +        ├── try.md                    driver · the user's try for this phase: setup, steps, expected, what to report
-           ├── plan-review.md            full lane, when the plan is reviewed
+   You can try: <what, and how | nothing yet>
+  [...]
+  -Only the driver writes this page, as `phase.md` in the phase folder. Everything except Proven by, Result, Checked and Review found is written before building starts and then frozen;
+  +Only the driver writes this page, as `phase.md` in the phase folder. Everything except How to try, Proven by, Result, Checked and Review found is written before building starts and then frozen;
+  [...]
+  +## How to try
+  +
+  +<for a phase the user tries: setup on each machine, what could break there, numbered steps with the expected result, and what to report on failure>
+  +
+   ## Expected and result
   ```
+  `work-mode/steps/verify.md`, step 1:
+  ```diff
+  -For `[you]` checks give exact steps, account and expected result in one message, never scattered across reviews and chat.
+  +For `[you]` checks write exact steps, account and expected result in the phase's `phase.md` under **How to try**, and link that section from the message and from "You do" in `run.md`, never scattered across reviews and chat.
+  ```
+  Separately, the phase folder name and `build.md` are already documented in `artifacts.md`; the driver follows them at the next run's first phase.
 - **Status:** open
 
 ## 8. Research files crowd the task folder's root, and the layout cannot change mid-run (2026-12-29, user question)

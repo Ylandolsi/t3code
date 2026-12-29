@@ -20,7 +20,7 @@
 
 ## What the user does first
 
-- **The devbox try:** follow [phase-1/try.md](phase-1/try.md) and report what happened at each step. The next driver records the result in `phase-1/phase.md`, Result column, live rows.
+- **The devbox try:** follow [How to try](phase-1/phase.md#how-to-try) and report what happened at each step. The next driver records the result in `phase-1/phase.md`, Result column, live rows.
 - **If the try fails:** classify it first.
   - **O2:** CIM is blocked (`Win32_Process.Create returned N`).
   - **O1:** a version or runtime download failure. The dev build may not report 0.1.18.

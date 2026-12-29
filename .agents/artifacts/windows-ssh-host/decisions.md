@@ -92,3 +92,10 @@
 - **Over:** keeping artifacts local only.
 - **Why:** so the run can resume from another machine or thread after the devbox try. AGENTS.md says not to commit agent scratch files; the artifact commit must be dropped before any upstream PR.
 - **Touches:** run.md Agreements Shipping (updated), handoff.md (new).
+
+### R14 · The P1 try moved into `phase.md` (P1, user "go", 2026-12-29)
+
+- **Chose:** the try's setup and steps live in `phase-1/phase.md` under "How to try"; `phase-1/try.md` is removed.
+- **Over:** a separate `try.md`, which no skill file names.
+- **Why:** `verify.md` `[you]` checks and the phase's live rows already cover the try; only the steps needed a durable place. Written after the build, since the exact command was known only then; Expected rows are unchanged.
+- **Touches:** phase-1/phase.md (updated), run.md and handoff.md links (updated), retro entry 7 (fix rewritten).

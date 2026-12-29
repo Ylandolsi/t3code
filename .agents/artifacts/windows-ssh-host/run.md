@@ -27,7 +27,7 @@ repos:
 
 **Now**
 
-- The [first devbox try](phase-1/try.md), about 10 minutes; report each step's result.
+- The [first devbox try](phase-1/phase.md#how-to-try), about 10 minutes; report each step's result.
 
 **Later**
 
