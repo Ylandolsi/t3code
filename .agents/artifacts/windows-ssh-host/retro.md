@@ -62,7 +62,7 @@
   2. **The driver ran P0 itself**, so no brief carried the step's request line, and the step file was skimmed for its template, not its reads.
 - **Seen:** first time
 - **Fix level:** visible. The read table in SKILL.md can name it.
-- **Proposed fix:** `work-mode/SKILL.md`, Draft the flow, required reads:
+- **Proposed fix (applied 2026-12-29 to `C:/Users/USER/.agents/library/rpi-flow/work-mode`):** `work-mode/SKILL.md`, Draft the flow, required reads:
   ```diff
   -| The flow has a `pr` step | `{SKILLBASE}/references/slicing.md` and `{SKILLBASE}/references/shipping.md` |
   +| The flow has an `outline` step | `{SKILLBASE}/references/slicing.md` |
@@ -78,7 +78,7 @@
   2. **The fact check covers only briefs and handoffs.** `SKILL.md` Start: "Every run that starts from a brief or a handoff: check its facts … (model ids …)". A run started from a task description skips it.
 - **Seen:** first time (related to entry 4: there the models were asked late; here they were never checked)
 - **Fix level:** visible. A Roles row without a confirmed exact id is checkable at the start gate. A script check in `check-run.py` would be stronger; it goes to the Backlog.
-- **Proposed fix (not applied):** `work-mode/SKILL.md`, Start (step 0), after step 5:
+- **Proposed fix (applied 2026-12-29 to `C:/Users/USER/.agents/library/rpi-flow/work-mode`):** `work-mode/SKILL.md`, Start (step 0), after step 5:
   ```diff
    5. Write `NN-request-<desc>.md` from `{SKILLBASE}/templates/plan/request.md`: task, desired result and exact source pointers. Add verdicts there when a step has no document of its own.
   +6. Look up every model in **Roles and models**, the driver's own included, in the host catalog (one capabilities call each) and write its exact id and options in the row. A model not found is named at the start gate with a recommended replacement.
@@ -93,7 +93,7 @@
   2. **No home for a user try.** The skill puts the try under "You do" in `run.md` (900-word limit) and the outline's Manual Verification. When the steps did not fit, the driver made up a file.
 - **Seen:** first time
 - **Fix level:** remove for `try.md` (no separate file). Rule for the folder names: read the whole file. Automatic in the Backlog: `check-run.py` checks names against the tree.
-- **Proposed fix (not applied):** no new file; the try lives in `phase.md`, where its live rows and results already are.
+- **Proposed fix (applied 2026-12-29 to `C:/Users/USER/.agents/library/rpi-flow/work-mode`):** no new file; the try lives in `phase.md`, where its live rows and results already are.
   `work-mode/templates/phase.md`:
   ```diff
    You can try: <what, and how | nothing yet>
@@ -129,7 +129,7 @@
   3. **The layout rule has no exception.** `artifacts.md`: "A run keeps the layout it started with."
 - **Seen:** first time
 - **Fix level:** remove: take the research files out of the root, so the root holds only what the user reads and approves. A layout rule is still needed for where the files go instead.
-- **Proposed fix (not applied):**
+- **Proposed fix (applied 2026-12-29 to `C:/Users/USER/.agents/library/rpi-flow/work-mode`):**
   `work-mode/references/artifacts.md`, the task tree and its rules:
   ```diff
   -├── NN-research-questions-<desc>.md   investigate · driver
@@ -168,7 +168,7 @@
   2. **Step 2.2 sets no output location for workers.** It lists what to ask for (`file:line`, read vs. run, links) but not where the answer goes.
 - **Seen:** first time. Related to entry 8: that entry moves the slices to `research/slices/` but does not say who writes them or how they are named. This entry fills that in and uses entry 8's path. If entry 8 is rejected, use `research/` instead.
 - **Fix level:** rule. A script cannot choose who writes a file. The rule still needs judgement about what to keep.
-- **Proposed fix (not applied):** `work-mode/steps/investigate.md`, section 2, steps 2 and 4 (on top of entry 8's path edit):
+- **Proposed fix (applied 2026-12-29 to `C:/Users/USER/.agents/library/rpi-flow/work-mode`):** `work-mode/steps/investigate.md`, section 2, steps 2 and 4 (on top of entry 8's path edit):
   ```diff
   -... at most seven questions each. Ask for `file:line` references, tests per component (read vs. run) and external links.
   +... at most seven questions each. Ask for `file:line` references, tests per component (read vs. run) and external links. Each worker writes its answers to `research/slices/<angle>.md` (the only file it may create) and returns a short summary.
@@ -185,7 +185,7 @@
   1. **No budget in step 2.2.** Nothing tells the lead to ask for short answers. (A guess; only one run so far.)
 - **Seen:** first time
 - **Fix level:** rule. It goes in with entry 9 and must prove itself before anything stronger is built.
-- **Proposed fix (not applied):** `work-mode/steps/investigate.md`, section 2, step 2, one more sentence:
+- **Proposed fix (applied 2026-12-29 to `C:/Users/USER/.agents/library/rpi-flow/work-mode`):** `work-mode/steps/investigate.md`, section 2, step 2, one more sentence:
   ```diff
   +Ask each worker to keep its slice to what the merged report needs: answers with citations, without restating source.
   ```
