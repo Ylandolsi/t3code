@@ -241,3 +241,14 @@
   +In a work-mode run they go in its `retro.md`, written only by the run's driver: read it first, add only new findings, continue the numbering. In a lead's or worker's thread, give the entries in the answer for the driver to add, and do not edit the file.
   ```
 - **Status:** open
+
+## 14. The commit hook fails the first time new or moved artifact files are committed, and leaves a backup in the shared stash (2026-12-29, found by the driver)
+
+- **What happened:** Twice, a commit that added or renamed files under the git-excluded `.agents/artifacts/` failed in the pre-commit hook (`lint-staged failed due to a git error`). An immediate retry passed. Each failure left a `lint-staged automatic backup` entry in the stash, which all worktrees share; the driver dropped it by its SHA both times. Commits that only modified tracked artifact files passed the first time.
+- **What led to it:**
+  1. **Unknown.** A guess: lint-staged re-stages the formatted files with a plain `git add`, which refuses paths matched by `.git/info/exclude` until they are tracked. The project's hook is `node scripts/lint-staged.ts`; not read.
+- **Already covered by:** nothing found; searched work-mode and AGENTS.md for "lint-staged", "exclude", "force-add".
+- **Seen:** again. The first time was the first artifact commit in this run; it was rejected then as a one-off with an unknown cause.
+- **Fix level:** none yet. It came back, so it moves up from "note", but the cause must be found first. Backlog: a Cheap Worker reads `scripts/lint-staged.ts` and confirms the cause. If it holds, the fix is automatic: work-mode's Start step 2 adds the task folder to `.git/info/exclude` only when its records are not committed, and stops excluding it once the user asks to commit them.
+- **Proposed fix:** none until the cause is confirmed.
+- **Status:** open
