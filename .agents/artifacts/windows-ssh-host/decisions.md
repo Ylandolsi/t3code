@@ -106,3 +106,11 @@
 - **Over:** keeping the layout the run started with.
 - **Why:** retro entries 7 and 8, now in `artifacts.md`, allow a move while nothing runs.
 - **Touches:** run.md, handoff.md, research/03 and phase.md links (updated). Left as written: `decisions.md` and `retro.md` (history), `raw/` worker reports, and one link in `research/slices/slice-D.md` that was already broken.
+
+### R16 · Telemetry is hardcoded off on Windows SSH servers (P1, user "ok go", 2026-12-30)
+
+- **Chose:** `Start-T3Server` in `packages/ssh/src/windowsRemote.ts` sets `T3CODE_TELEMETRY_ENABLED=false` and `T3CODE_OTEL_SDK_DISABLED=true` in the command that starts the remote `t3.exe`.
+- **Over:** forwarding the desktop's own values to the remote (cleaner, about 30 to 40 lines across the desktop target, tunnel input and script builder), or setting machine-level variables on the VM by hand (unverified: the server is started through WMI).
+- **Why:** a headless `t3 serve` defaults to the Minimal tier and reports to `ingest.t3.codes`, and the work policy is no telemetry. The user wanted it off on the VM now.
+- **Consequence:** nobody can turn telemetry on for a Windows SSH server from the app. This is a policy, not a fix, so it must not go into an upstream PR; replace it with forwarding or drop it first. Linux and macOS remotes are not covered.
+- **Touches:** `packages/ssh/src/windowsRemote.ts` (one line and a comment).

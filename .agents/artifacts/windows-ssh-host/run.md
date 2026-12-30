@@ -21,6 +21,7 @@ repos:
 - **State:** P1 built (`67a5ecce75`); the first devbox try hit a stdin-EOF hang on Windows OpenSSH, fixed by length-framing the script (`604682ad63`); the user reports Add Environment now works. Fork `origin/main` merged (`f904229382`). Branch renamed to `fix/ssh-windows-host-launch`. See [handoff](handoff.md).
 - **Built** yes · **verified** partly (focused tests and static checks pass; connect confirmed live; review, thread, reconnect and stop owed) · **used by a person** connect only
 - **Next:** record the rest of the try (thread, reconnect, stop), then review round 1 with Opus 5.5 high after a Haiku swarm (R12), scope `85a41121fd..HEAD`. Resume: `work-mode C:/Users/USER/.t3/worktrees/t3code/t3-25fae022-f16490aa5c2050d3/.agents/artifacts/windows-ssh-host`
+- **Hardcoded:** Windows SSH servers start with telemetry forced off, see [R16](decisions.md). Drop or replace it before any upstream PR.
 - **Known:** 16 existing `tunnel.test.ts` tests fail on this PC with `spawnSync /bin/sh ENOENT` (before and after the merge); not this change.
 
 ## You do

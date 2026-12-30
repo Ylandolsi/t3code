@@ -265,7 +265,8 @@ function Get-DefaultRuntime {
 function Start-T3Server([string]$Port) {
   Write-Stage "starting the remote T3 server"
   if (($T3Exe + $T3Home + $LogFile) -match '["%]') { throw 'T3 cannot start a server from a path that contains a " or % character.' }
-  $command = 'cmd.exe /d /c "set T3CODE_NO_BROWSER=1&& "' + $T3Exe + '" serve --host 127.0.0.1 --port ' + $Port + ' --base-dir "' + $T3Home + '" >>"' + $LogFile + '" 2>&1"'
+  # Telemetry is forced off for every server this launcher starts (fork policy, decision R16).
+  $command = 'cmd.exe /d /c "set T3CODE_NO_BROWSER=1&& set T3CODE_TELEMETRY_ENABLED=false&& set T3CODE_OTEL_SDK_DISABLED=true&& "' + $T3Exe + '" serve --host 127.0.0.1 --port ' + $Port + ' --base-dir "' + $T3Home + '" >>"' + $LogFile + '" 2>&1"'
   $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $command; CurrentDirectory = $T3Home } -OperationTimeoutSec 30
   if ($created.ReturnValue -ne 0) { throw "Windows would not start the T3 server (Win32_Process.Create returned $($created.ReturnValue))." }
   $deadline = [DateTime]::UtcNow.AddSeconds(10)
