@@ -14,7 +14,7 @@ repos:
 **Goal:** a Windows OpenSSH host (PowerShell or `cmd.exe` default shell) works as a managed T3 SSH environment.
 **Done when:** the user connects their work devbox, runs a thread on it, reconnects and stops it cleanly; Linux/macOS behaviour is unchanged.
 
-[request](01-request-windows-ssh-host.md) · [rules for leads](lead-rules.md) · [decisions](decisions.md) · [retro](retro.md)
+[request](01-request-windows-ssh-host.md) · [rules for leads](lead-rules.md) · [decisions](decisions.md) · [retro](retro.md) · [telemetry off](telemetry-off.md) · [phone access](phone-access.md)
 
 ## Now
 
