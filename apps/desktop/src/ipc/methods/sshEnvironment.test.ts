@@ -8,7 +8,9 @@ import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import serverPackageJson from "../../../../server/package.json" with { type: "json" };
 
+import { resolveDesktopSshCliRunner } from "../../ssh/DesktopSshEnvironment.ts";
 import {
   DesktopSshEnvironmentRequestError,
   fetchSshEnvironmentDescriptor,
@@ -36,6 +38,21 @@ function layerHttpClient(
 }
 
 describe("SSH environment IPC", () => {
+  it.effect("uses the repository release version for development archive runners", () =>
+    Effect.sync(() => {
+      const runner = resolveDesktopSshCliRunner(
+        {
+          appVersion: "44.13.3",
+          isDevelopment: true,
+          devRemoteT3ServerEntryPath: Option.none(),
+        },
+        {},
+      );
+
+      assert.deepEqual(runner, { archiveVersion: serverPackageJson.version });
+    }),
+  );
+
   it.effect("rejects non-loopback HTTP endpoints before issuing a request", () => {
     let requestCount = 0;
     const layer = layerHttpClient((request) =>

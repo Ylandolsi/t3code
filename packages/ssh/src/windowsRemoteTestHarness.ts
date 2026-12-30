@@ -11,6 +11,7 @@ import {
   buildWindowsLaunchScript,
   buildWindowsPairingScript,
   buildWindowsStopScript,
+  frameWindowsScript,
   powerShellStdinArgs,
   type WindowsLaunchScriptOptions,
 } from "./windowsRemote.ts";
@@ -262,7 +263,7 @@ export function runScript(input: {
     child.on("close", (status) => {
       resolve({ status, stdout, stderr });
     });
-    child.stdin.end(input.script, "utf8");
+    child.stdin.end(frameWindowsScript(input.script), "utf8");
   });
 }
 

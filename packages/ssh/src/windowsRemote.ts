@@ -17,13 +17,22 @@ export function psQuote(value: string): string {
   return `'${value.replace(/['\u2018\u2019\u201A\u201B]/gu, "$&$&")}'`;
 }
 
-// Reading raw bytes keeps the UTF-8 script intact under any console code page. Progress is
-// silenced first: -EncodedCommand reports it on stderr as CLIXML, ahead of any error text.
-// The module path is reset because a PowerShell 7 default shell passes its own to this 5.1,
-// which then cannot load its built-in modules (Get-FileHash, CIM cmdlets).
+// Win32-OpenSSH may never forward stdin EOF, so the script is read as `<byte length>\n<script>`.
+// Raw bytes keep UTF-8 intact; progress is silenced because -EncodedCommand reports it as CLIXML.
+// PSModulePath is reset: a PowerShell 7 default shell hands this 5.1 modules it cannot load.
+// The stderr markers show how far a launch got.
 const STDIN_READER =
-  "$env:PSModulePath=Join-Path $PSHOME 'Modules';$ProgressPreference='SilentlyContinue';$s=[Console]::OpenStandardInput();$m=[IO.MemoryStream]::new();$s.CopyTo($m);" +
-  "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($m.ToArray())))";
+  "$env:PSModulePath=Join-Path $PSHOME 'Modules';$ProgressPreference='SilentlyContinue';$e=[Console]::Error;$e.WriteLine('t3 ssh: reading the launch script');" +
+  "$s=[Console]::OpenStandardInput();$h=New-Object Text.StringBuilder;while(($b=$s.ReadByte()) -ge 0 -and $b -ne 10){[void]$h.Append([char]$b)};$n=0;" +
+  "if($b -ne 10 -or -not [int]::TryParse($h.ToString(),[ref]$n)){$e.WriteLine('t3 ssh: the launch script length header never arrived');exit 1};" +
+  '$u=New-Object byte[] $n;$o=0;while($o -lt $n){$r=$s.Read($u,$o,$n-$o);if($r -le 0){$e.WriteLine("t3 ssh: the launch script ended at $o of $n bytes");exit 1};$o+=$r};' +
+  '$e.WriteLine("t3 ssh: running the launch script ($n bytes)");' +
+  "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($u)))";
+
+/** The stdin the reader above expects: the script's UTF-8 byte length, a newline, then the script. */
+export function frameWindowsScript(script: string): string {
+  return `${Buffer.byteLength(script, "utf8")}\n${script}`;
+}
 
 /** Runs the same under cmd.exe and PowerShell as the host's SSH default shell. The script goes on stdin. */
 export function powerShellStdinArgs(): ReadonlyArray<string> {
@@ -86,6 +95,9 @@ function Read-Record([string]$Path) {
 function Write-Record([string]$Path, [string]$Value) {
   [IO.File]::WriteAllText($Path, $Value + [Environment]::NewLine)
 }
+function Write-Stage([string]$Value) {
+  [Console]::Error.WriteLine("t3 ssh: $Value")
+}
 function Remove-Records([string[]]$Paths) {
   foreach ($path in $Paths) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
 }
@@ -131,6 +143,7 @@ function Test-RuntimeReady {
   return (Test-Path -LiteralPath (Join-Path $RuntimeDir 't3.exe')) -and ((Read-Record (Join-Path $RuntimeDir '.install-complete')) -eq $ArchiveVersion)
 }
 function Get-Download([string]$Url, [string]$OutFile, [int]$Seconds) {
+  Write-Stage "downloading $(Split-Path -Leaf $Url)"
   $code = Invoke-Native (Join-Path $env:SystemRoot 'System32\\curl.exe') @('-fsSL', '--connect-timeout', '30', '--max-time', [string]$Seconds, $Url, '-o', $OutFile)
   if ($code -ne 0) {
     throw "Could not download t3 $ArchiveVersion from $ReleaseBaseUrlShown. If this host cannot reach it, install t3 $ArchiveVersion on it with https://t3.codes/install.ps1 (T3CODE_RELEASE_BASE_URL selects a mirror)."
@@ -151,6 +164,7 @@ function Install-Runtime {
     $zip = Join-Path $staging $archive
     Get-Download "$ReleaseBaseUrl/v$ArchiveVersion/SHA256SUMS" $sums ${psNumber(install.checksumsSeconds)}
     Get-Download "$ReleaseBaseUrl/v$ArchiveVersion/$archive" $zip ${psNumber(install.downloadSeconds)}
+    Write-Stage "verifying $archive"
     $expected = ''
     foreach ($line in (Get-Content -LiteralPath $sums)) {
       if ($line -match ('^([0-9a-fA-F]{64})\\s+\\*?' + [regex]::Escape($archive) + '$')) { $expected = $Matches[1].ToLowerInvariant(); break }
@@ -158,10 +172,12 @@ function Install-Runtime {
     $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($expected -eq '' -or $actual -ne $expected) { throw "Checksum mismatch for $archive." }
     # System32 bsdtar opens zip; the GNU tar that Git for Windows puts on PATH cannot.
+    Write-Stage "extracting $archive"
     $code = Invoke-Native (Join-Path $env:SystemRoot 'System32\\tar.exe') @('-xf', $zip, '-C', $staging, '--strip-components=1')
     if ($code -ne 0) { throw "Could not unpack $archive." }
     Remove-Records @($sums, $zip)
     # Prove the binary runs here before marking it ready, or every later launch would use a broken install.
+    Write-Stage "verifying the installed t3.exe"
     if ((Invoke-Native (Join-Path $staging 't3.exe') @('--version')) -ne 0) { throw "The t3 $ArchiveVersion executable does not run on this host." }
     Write-Record (Join-Path $staging '.install-complete') $ArchiveVersion
     if (Test-Path -LiteralPath $RuntimeDir) { Remove-Item -LiteralPath $RuntimeDir -Recurse -Force }
@@ -172,6 +188,7 @@ function Install-Runtime {
 }
 function Resolve-T3Exe {
   if ($ArchiveVersion -eq '') { throw 'A Windows host needs a released t3 version. The node-script dev runner cannot run there.' }
+  Write-Stage "checking the T3 runtime"
   $onPath = Get-Command 't3.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($onPath -and ((Invoke-Native $onPath.Source @('--version')) -eq 0) -and (([string]($script:NativeOutput | Select-Object -First 1)).Trim() -eq "t3 v$ArchiveVersion")) {
     return $onPath.Source
@@ -192,7 +209,7 @@ function Resolve-T3Exe {
 const SERVER_FUNCTIONS = `function Get-OwnedServer([string]$PidText, [string]$Port, [string]$Started) {
   $id = 0
   if (-not [int]::TryParse($PidText, [ref]$id) -or $id -le 0 -or $Port -notmatch '^\\d+$' -or $Started -eq '') { return $null }
-  $process = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $id" -ErrorAction SilentlyContinue
+  $process = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $id" -OperationTimeoutSec 10 -ErrorAction SilentlyContinue
   if ($null -eq $process -or $process.Name -ne 't3.exe') { return $null }
   if ($process.CommandLine -notmatch ('\\sserve --host 127\\.0\\.0\\.1 --port ' + $Port + '(\\s|$)')) { return $null }
   if ([string]$process.CreationDate.ToUniversalTime().Ticks -ne $Started) { return $null }
@@ -246,13 +263,14 @@ function Get-DefaultRuntime {
 # WMI creates the server outside this SSH session. Win32-OpenSSH ends every process in the
 # session's job when the session closes, which would end a server started from here.
 function Start-T3Server([string]$Port) {
+  Write-Stage "starting the remote T3 server"
   if (($T3Exe + $T3Home + $LogFile) -match '["%]') { throw 'T3 cannot start a server from a path that contains a " or % character.' }
   $command = 'cmd.exe /d /c "set T3CODE_NO_BROWSER=1&& "' + $T3Exe + '" serve --host 127.0.0.1 --port ' + $Port + ' --base-dir "' + $T3Home + '" >>"' + $LogFile + '" 2>&1"'
-  $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $command; CurrentDirectory = $T3Home }
+  $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $command; CurrentDirectory = $T3Home } -OperationTimeoutSec 30
   if ($created.ReturnValue -ne 0) { throw "Windows would not start the T3 server (Win32_Process.Create returned $($created.ReturnValue))." }
   $deadline = [DateTime]::UtcNow.AddSeconds(10)
   while ([DateTime]::UtcNow -lt $deadline) {
-    $server = Get-CimInstance -ClassName Win32_Process -Filter "ParentProcessId = $($created.ProcessId) AND Name = 't3.exe'" | Select-Object -First 1
+    $server = Get-CimInstance -ClassName Win32_Process -Filter "ParentProcessId = $($created.ProcessId) AND Name = 't3.exe'" -OperationTimeoutSec 10 | Select-Object -First 1
     if ($server) { return $server }
     if ($null -eq (Get-Process -Id $created.ProcessId -ErrorAction SilentlyContinue)) { break }
     Start-Sleep -Milliseconds 100
@@ -323,6 +341,7 @@ ${scriptBody(`  $null = New-Item -ItemType Directory -Force -Path $StateDir
       Write-Record $PortFile $recPort
       Write-Record $ManagedFile 'managed'
       if ($LauncherId -ne '') { Write-Record $LauncherFile $LauncherId } else { Remove-Records @($LauncherFile) }
+      Write-Stage "waiting for the remote T3 server"
       if ((Wait-Ready $recPort $serverHost ${psNumber(options.readyTimeoutMs)}) -ne 0) {
         $tail = Get-LogTail
         $null = Stop-OwnedServer $recPid $recPort $recStarted
@@ -355,6 +374,16 @@ export function buildWindowsPairingScript(options: {
   $lines = @(& $T3Exe 'auth' 'pairing' 'create' '--base-dir' $T3Home '--json')
   if ($LASTEXITCODE -ne 0) { throw "t3 auth pairing create exited with code $LASTEXITCODE." }
   foreach ($line in $lines) { [Console]::Out.WriteLine([string]$line) }`)}`;
+}
+
+export function buildWindowsLogTailScript(stateKey: string): string {
+  return `${SCRIPT_PRELUDE}${scriptBody(`  $StateDir = Join-Path $T3Home ('ssh-launch\\' + ${psQuote(stateKey)})
+  $LogFile = Join-Path $StateDir 'server.log'
+  if (Test-Path -LiteralPath $LogFile) {
+    foreach ($line in (Get-Content -LiteralPath $LogFile -Tail 80)) {
+      [Console]::Out.WriteLine([string]$line)
+    }
+  }`)}`;
 }
 
 export function buildWindowsStopScript(options: {

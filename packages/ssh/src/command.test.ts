@@ -11,7 +11,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { parseSshResolveOutput, remoteStateKey, runSshCommand } from "./command.ts";
+import { baseSshArgs, parseSshResolveOutput, remoteStateKey, runSshCommand } from "./command.ts";
 import { SshCommandError } from "./errors.ts";
 
 const encoder = new TextEncoder();
@@ -36,6 +36,21 @@ const makeFailedProcess = (input: { readonly stdout: string; readonly stderr?: s
 };
 
 describe("ssh command", () => {
+  it.effect("limits a submitted password to one SSH credential prompt", () =>
+    Effect.sync(() => {
+      const target = {
+        alias: "devbox",
+        hostname: "devbox",
+        username: "julius",
+        port: 22,
+      } as const;
+      const args = baseSshArgs(target, { authSecret: "secret" });
+
+      assert.includeMembers(args, ["NumberOfPasswordPrompts=1"]);
+      assert.notIncludeMembers(baseSshArgs(target), ["NumberOfPasswordPrompts=1"]);
+    }),
+  );
+
   it.effect("parses resolved ssh config output into a target", () =>
     Effect.sync(() => {
       assert.deepEqual(

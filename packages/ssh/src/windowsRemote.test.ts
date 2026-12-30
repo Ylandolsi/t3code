@@ -5,6 +5,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import {
+  frameWindowsScript,
   parseHostKindProbe,
   powerShellStdinArgs,
   psQuote,
@@ -13,7 +14,7 @@ import {
 
 const runStdinScript = ({ shellExe, script }: { shellExe: string; script: string }) =>
   NodeChildProcess.spawnSync(shellExe, powerShellStdinArgs().slice(1), {
-    input: script,
+    input: frameWindowsScript(script),
   });
 
 const runUnderDefaultShell = ({
@@ -26,14 +27,14 @@ const runUnderDefaultShell = ({
   const commandString = powerShellStdinArgs().join(" ");
   if (shell === "cmd") {
     return NodeChildProcess.spawnSync("cmd.exe", ["/d", "/c", commandString], {
-      input: script,
+      input: frameWindowsScript(script),
       windowsVerbatimArguments: true,
     });
   }
   return NodeChildProcess.spawnSync(
     "powershell.exe",
     ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", commandString],
-    { input: script },
+    { input: frameWindowsScript(script) },
   );
 };
 
@@ -72,11 +73,9 @@ describe("psQuote", () => {
 });
 
 describe("powerShellStdinArgs", () => {
-  it("starts with powershell.exe and ends with an encoded stdin reader that takes no script", () => {
+  it("starts with powershell.exe and ends with an encoded command", () => {
     const args = powerShellStdinArgs();
     const encodedCommand = args.at(-1) ?? "";
-    const decodedReader = Buffer.from(encodedCommand, "base64").toString("utf16le");
-    const stdinScriptFromCaller = "[Console]::Out.Write('ok'); exit 7";
 
     assert.strictEqual(args[0], "powershell.exe");
     assert.include(args, "-NoProfile");
@@ -84,9 +83,6 @@ describe("powerShellStdinArgs", () => {
     assert.includeMembers([...args], ["-ExecutionPolicy", "Bypass"]);
     assert.strictEqual(args.at(-2), "-EncodedCommand");
     assert.match(encodedCommand, /^[A-Za-z0-9+/=]+$/);
-    assert.include(decodedReader.toLowerCase(), "openstandardinput");
-    assert.include(decodedReader.toLowerCase(), "scriptblock]::create");
-    assert.notInclude(decodedReader, stdinScriptFromCaller);
   });
 });
 
@@ -168,6 +164,30 @@ describe.each(["powershell.exe", "pwsh.exe"] as const)("under %s", (shellExe) =>
 
       assert.strictEqual(result.status, 0);
       assert.strictEqual(stdout, value);
+    });
+
+    it("runs the script without waiting for stdin EOF", async () => {
+      const child = NodeChildProcess.spawn(shellExe, powerShellStdinArgs().slice(1), {
+        timeout: 60_000,
+      });
+      let stdout = "";
+      child.stdout.on("data", (chunk) => (stdout += String(chunk)));
+      const exited = new Promise<number | null>((resolve) => child.on("close", resolve));
+      // stdin is never ended, as when Win32-OpenSSH does not forward EOF.
+      child.stdin.write(frameWindowsScript("[Console]::Out.Write('ok'); exit 0"), "utf8");
+      const status = await exited;
+
+      assert.strictEqual(stdout, "ok");
+      assert.strictEqual(status, 0);
+    });
+
+    it("fails fast when stdin ends before the framed script is complete", () => {
+      const result = NodeChildProcess.spawnSync(shellExe, powerShellStdinArgs().slice(1), {
+        input: "999\nexit 0",
+      });
+
+      assert.strictEqual(result.status, 1);
+      assert.include(result.stderr.toString("utf8"), "ended at");
     });
 
     it("keeps stdout and exit code 7 under default shell cmd", () => {

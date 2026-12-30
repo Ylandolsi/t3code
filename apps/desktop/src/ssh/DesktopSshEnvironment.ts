@@ -83,8 +83,13 @@ export interface DesktopSshEnvironmentLayerOptions {
   readonly resolveLauncherId?: Effect.Effect<string | null>;
 }
 
+type DesktopSshCliRunnerEnvironment = Pick<
+  DesktopEnvironment.DesktopEnvironment["Service"],
+  "appVersion" | "isDevelopment" | "devRemoteT3ServerEntryPath"
+>;
+
 export const resolveDesktopSshCliRunner = (
-  environment: DesktopEnvironment.DesktopEnvironment["Service"],
+  environment: DesktopSshCliRunnerEnvironment,
   env: NodeJS.ProcessEnv,
 ): SshTunnel.RemoteT3RunnerOptions => {
   const devRemoteEntryPath = Option.getOrUndefined(environment.devRemoteT3ServerEntryPath);
@@ -96,7 +101,7 @@ export const resolveDesktopSshCliRunner = (
   }
   const releaseBaseUrl = env[CLI_RELEASE_BASE_URL_ENV]?.trim() || undefined;
   return {
-    archiveVersion: environment.appVersion,
+    archiveVersion: environment.isDevelopment ? serverPackageJson.version : environment.appVersion,
     ...(releaseBaseUrl === undefined ? {} : { releaseBaseUrl }),
   };
 };

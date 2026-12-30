@@ -112,13 +112,19 @@ export const buildSshHostSpecEffect = (
 
 export function baseSshArgs(
   target: DesktopSshEnvironmentTarget,
-  input?: { readonly batchMode?: "yes" | "no" },
+  input?: {
+    readonly batchMode?: "yes" | "no";
+    readonly authSecret?: string | null;
+  },
 ): string[] {
   return [
     "-o",
     `BatchMode=${input?.batchMode ?? "no"}`,
     "-o",
     "ConnectTimeout=10",
+    ...(input?.authSecret === undefined || input.authSecret === null
+      ? []
+      : ["-o", "NumberOfPasswordPrompts=1"]),
     // T3 always supplies its own remote command or only forwards ports, so a host
     // alias's RemoteCommand or RequestTTY must not hijack the session.
     "-o",
@@ -268,6 +274,7 @@ const runSshCommandInScope = Effect.fn("ssh/command.runSshCommand.inScope")(func
   const args = [
     ...baseSshArgs(target, {
       batchMode: input.batchMode ?? (input.interactiveAuth ? "no" : "yes"),
+      ...(input.authSecret === undefined ? {} : { authSecret: input.authSecret }),
     }),
     // Cold installs need a long command budget; a lost connection must fail sooner.
     "-o",
